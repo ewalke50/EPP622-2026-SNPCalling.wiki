@@ -47,6 +47,7 @@ for file in ../reads/*fastq.gz
 do
     fastqc -t 2 $file --outdir .
 done
+
 multiqc .
 # rename to more informative name 
 mv multiqc_report.html multiqc_pretrimming.html
@@ -92,17 +93,17 @@ Run fastp to trim files, with tags for adapter and poly g trimming. Re-run FastQ
 cd ../fastp
 
 # specify input and output path names in quotes after assigning basename to ensure correct read and write locations
-for R1 in ../../raw_data/*_R1.fastq.gz
+for R1 in ../reads/*_R1.fastq.gz
 do
     basename=$(echo "$R1" | sed 's/_R1.fastq.gz//')
     echo $R1
     echo $basename
 
 
-    fastp   --in1 ${basename}_R1.fastq.gz \
-        --out1 ${basename}_R1.trimmed.fastq.gz \
-        --in2 ${basename}_R2.fastq.gz \
-        --out2 ${basename}_R2.trimmed.fastq.gz \
+    fastp   --in1 "../reads/${basename}_R1.fastq.gz" \
+        --out1 "./${basename}_R1.trimmed.fastq.gz" \
+        --in2 "../reads/${basename}_R2.fastq.gz" \
+        --out2 "./${basename}_R2.trimmed.fastq.gz" \
         --detect_adapter_for_pe \
         --trim_poly_g
         --thread 2 \
@@ -112,7 +113,7 @@ do
 done
 
 # fastqc on trimmed .gz files
-for file in *.fastq.gz
+for file in *.trimmed.fastq.gz
 do
     fastqc -t 2 $file
 done
@@ -126,7 +127,7 @@ MultiQC gives a rounded number for total reads and does not report total bases p
 
 ```
 # added > posttrimming_summary_stats.txt to save output as a file
-for f in *.fastq.gz; do
+for f in *.trimmed.fastq.gz; do
   echo -ne "$f\t"
   zcat "$f" | awk 'NR%4==2{r++; b+=length($0)} END{printf "%d\t%d\t%.1f\n", r, b, b/r}'
 done | column -t > posttrimming_summary_stats.txt
@@ -181,7 +182,6 @@ done
 # quality checking
 for bamfile in *bam
 do
-	# The ${VAR%pattern} syntax removes "pattern" from the END of the value.
 	SAMPLE=${bamfile%.sorted.bam}
 	echo $SAMPLE
 
