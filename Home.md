@@ -72,7 +72,7 @@ For each sample, report R1 + R2.
 | Sample | Total reads | Total bases | Quality issues? |
 | --- | --- | --- | --- |
 | A | 804650 + 804650 | 120697500 + 120697500 | No Issues |
-| B | 16093 + 16093 | 24139500 + 24139500 | Low Coverage |
+| B | 160930 + 160930 | 24139500 + 24139500 | Low Coverage |
 | C | 804650 + 804650 | 120697500 + 120697500 | Adapter and Poly-G |
 | D | 804650 + 804650 | 120697500 + 120697500 | Low Quality |
 
@@ -84,7 +84,7 @@ ADVICE: Its easier to compare the reads pre and post trimming if you run multiqc
 
 ### Commands
 
-Comments 
+Run fastp to trim files, with tags for adapter and poly g trimming. Re-run FastQC and MultiQC to check post-trimming read qualities.
 
 ```
 # specify input and output path names in quotes after assigning basename to ensure correct read and write locations
@@ -100,6 +100,7 @@ do
         --in2 ${basename}_R2.fastq.gz \
         --out2 ${basename}_R2.trimmed.fastq.gz \
         --detect_adapter_for_pe \
+        --trim_poly_g
         --thread 2 \
         --json ${basename}.fastp.json \
         --html ${basename}.fastp.html
@@ -131,37 +132,75 @@ This gives the total reads, then the total bases, then the average read length f
 
 ### Results
 
-MultiQC report path and name: `_______`
+MultiQC report path and name: `/lustre/isaac24/proj/UTK0505/ewalke50/Test_2/fastp/multiqc_posttrimming.html`
 
 For each sample, report R1 + R2. Use the reference genome size above to calculate coverage.
 
 | Sample | Reads before | Reads after | Mean length before | Mean length after |
 | --- | --- | --- | --- | --- |
-| A | \- | \- | \- | \- |
-| B | \- | \- | \- | \- |
-| C | \- | \- | \- | \- |
-| D | \- | \- | \- | \- |
+| A | 804650 + 804650 | 804650 + 804650 | 150.0 + 150.0 | 150.0 + 150.0 |
+| B | 160930 + 160930 | 160930 + 160930 | 150.0 + 150.0 | 150.0 + 150.0 |
+| C | 804650 + 804650 | 788629 + 788629 | 150.0 + 150.0 | 125.9 + 125.8 |
+| D | 804650 + 804650 | 804650 + 804650 | 150.0 + 150.0 | 150.0 + 150.0 |
 
 ## Step 3: Alignment (bwa-mem2 + samtools)
 
 ### Commands
-Comments 
+Use bwa-mem2 to generate sorted .bam files using the trimmed .fastq.gz files and the reference, then apply some samtools quality checks and aggregate them with multiqc.
 
 ```
-commands
+# running bwa-mem2 
+for R1 in ../02_fastp/*_R1.trimmed.fastq.gz
+do
+    R2="${R1/_R1/_R2}"
+    SAMPLE="${R1##*/}"
+    SAMPLE="${SAMPLE%_R1.trimmed.fastq.gz}"
+
+    echo "$R1"
+    echo "$R2"
+    echo "$SAMPLE"
+
+    bwa-mem2 mem \
+        ../ref/sacCer3.fa \
+        -t 2 \
+        $R1 \
+        $R2 \
+      | samtools sort \
+        -@ 2 \
+        -o "./$SAMPLE.sorted.bam" \
+        -
+    samtools index "$SAMPLE.sorted.bam"
+done
+
+# quality checking
+for bamfile in *bam
+do
+	# The ${VAR%pattern} syntax removes "pattern" from the END of the value.
+	SAMPLE=${bamfile%.sorted.bam}
+	echo $SAMPLE
+
+	samtools stats -@ 2 $bamfile > $SAMPLE.stats.txt
+	samtools flagstat -@ 2 $bamfile > $SAMPLE.flagstat.txt
+	samtools coverage $bamfile > $SAMPLE.coverage.txt
+
+done
+
+multiqc .
+# rename multiqc file again 
+mv multiqc_report.html multiqc_bam.html
 ```
 
 
 ### Results
 
-MultiQC report path and name: `_______`
+MultiQC report path and name: `/lustre/isaac24/proj/UTK0505/ewalke50/Test_2/bwa-mem2/multiqc_bam.html`
 
 | Sample | % mapped | % properly paired | Mean depth |
 | --- | --- | --- | --- |
-| A | \- | \- | \- |
-| B | \- | \- | \- |
-| C | \- | \- | \- |
-| D | \- | \- | \- |
+| A | 100% | 100% | 20.0x |
+| B | 100% | 100% | 4.0x |
+| C | 100% | 100% | 16.4x |
+| D | 100% | 100% | 19.1x |
 
 ## Step 4: Variant Calling (bcftools mpileup + call)
 
