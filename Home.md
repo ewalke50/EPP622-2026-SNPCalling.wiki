@@ -10,21 +10,33 @@ Your Name: - Emily Walker
 
 Server: - ???
 
-Repository URL: - 
+Repository URL: - https://github.com/ewalke50/EPP-622-Test-2
 
 ## Setup
 
 Create directory and symbolically link provided files.
 
 ```bash
-commands
+# In class project directory, make directories for Test 2 and subdirectories for file organization
+# Symbolic links to reference files in main directory (Test_2)
+mkdir Test_2
+cd Test_2
+mkdir fastqc
+mkdir fastp
+mkdir bwa-mem2
+mkdir bcftools
+
+# Symbolic links to reference files in main directory (Test_2)
+ln -s /lustre/isaac24/proj/UTK0505/test2/ref . 
+ln -s /lustre/isaac24/proj/UTK0505/test2/reads .
+ln -s /lustre/isaac24/proj/UTK0505/test2/check .
 ```
 
 ## Step 1: Quality Control (FastQC + MultiQC)
 
 ### Commands
 
-Comments 
+Running FastQC to check quality of the reads and MultiQC to format into a readable .html with all samples
 
 ```
 commands
