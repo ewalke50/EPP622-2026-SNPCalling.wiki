@@ -17,8 +17,8 @@ Repository URL: - https://github.com/ewalke50/EPP-622-Test-2
 Create directory and symbolically link provided files.
 
 ```bash
-# In class project directory, make directories for Test 2 and subdirectories for file organization
-# Symbolic links to reference files in main directory (Test_2)
+# in class directory, make directories for Test 2 and subdirectories for file organization
+# symbolic links to reference files in main directory (Test_2)
 mkdir Test_2
 cd Test_2
 mkdir fastqc
@@ -39,33 +39,42 @@ ln -s /lustre/isaac24/proj/UTK0505/test2/check .
 Running FastQC to check quality of the reads and MultiQC to format into a readable .html with all samples
 
 ```
-commands
+cd fastqc
+# because symbolic link is not in this directory, specify output directory 
+for file in ../reads/*fastq.gz
+do
+    fastqc -t 2 $file --outdir .
+done
+multiqc .
+# rename to more informative name 
+mv multiqc_report.html multiqc_pretrimming.html
 ```
 
 MultiQC gives a rounded number for total reads and does not report total bases per sample. To find out those numbers use this:
 
 ```
+# added > pretrimming_summary_stats.txt to save output as a file
 for f in *.fastq.gz; do
   echo -ne "$f\t"
   zcat "$f" | awk 'NR%4==2{r++; b+=length($0)} END{printf "%d\t%d\t%.1f\n", r, b, b/r}'
-done | column -t
+done | column -t > pretrimming_summary_stats.txt to save output as a file
 ```
 
 This gives the total reads, then the total bases, then the average read length for each file.
 
 ### Results
 
-MultiQC report path and name: `_______`
+MultiQC report path and name: `/lustre/isaac24/proj/UTK0505/ewalke50/Test_2/fastqc/multiqc_pretrimming.html`
 
 One sample has adapter and polyG issues, one sample has low quality, one sample has low coverage, and one is problem free. Label each sample below with its quality issues.
 For each sample, report R1 + R2.
 
 | Sample | Total reads | Total bases | Quality issues? |
 | --- | --- | --- | --- |
-| A | \- | \- | \- |
-| B | \- | \- | \- |
-| C | \- | \- | \- |
-| D | \- | \- | \- |
+| A | 804650 + 804650 | 120697500 + 120697500 | No Issues |
+| B | 16093 + 16093 | 24139500 + 24139500 | Low Coverage |
+| C | 804650 + 804650 | 120697500 + 120697500 | Adapter and Poly-G |
+| D | 804650 + 804650 | 120697500 + 120697500 | Low Quality |
 
 ## Step 2: Read Trimming and Filtering (fastp)
 
@@ -84,10 +93,11 @@ commands
 MultiQC gives a rounded number for total reads and does not report total bases per sample. To find out those numbers use this:
 
 ```
+# added > posttrimming_summary_stats.txt to save output as a file
 for f in *.fastq.gz; do
   echo -ne "$f\t"
   zcat "$f" | awk 'NR%4==2{r++; b+=length($0)} END{printf "%d\t%d\t%.1f\n", r, b, b/r}'
-done | column -t
+done | column -t > posttrimming_summary_stats.txt
 ```
 
 This gives the total reads, then the total bases, then the average read length for each file.
