@@ -87,7 +87,34 @@ ADVICE: Its easier to compare the reads pre and post trimming if you run multiqc
 Comments 
 
 ```
-commands
+# specify input and output path names in quotes after assigning basename to ensure correct read and write locations
+for R1 in ../../raw_data/*_R1.fastq.gz
+do
+    basename=$(echo "$R1" | sed 's/_R1.fastq.gz//')
+    echo $R1
+    echo $basename
+
+
+    fastp   --in1 ${basename}_R1.fastq.gz \
+        --out1 ${basename}_R1.trimmed.fastq.gz \
+        --in2 ${basename}_R2.fastq.gz \
+        --out2 ${basename}_R2.trimmed.fastq.gz \
+        --detect_adapter_for_pe \
+        --thread 2 \
+        --json ${basename}.fastp.json \
+        --html ${basename}.fastp.html
+    
+done
+
+# fastqc on trimmed .gz files
+for file in *.fastq.gz
+do
+    fastqc -t 2 $file
+done
+
+multiqc .
+# rename multiqc file again 
+mv multiqc_report.html multiqc_posttrimming.html
 ```
 
 MultiQC gives a rounded number for total reads and does not report total bases per sample. To find out those numbers use this:
