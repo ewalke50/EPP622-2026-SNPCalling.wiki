@@ -53,14 +53,14 @@ multiqc .
 mv multiqc_report.html multiqc_pretrimming.html
 ```
 
-MultiQC gives a rounded number for total reads and does not report total bases per sample. To find out those numbers use this:
+MultiQC gives a rounded number for total reads and does not report total bases per sample. Find those numbers with:
 
 ```
-# added > pretrimming_summary_stats.txt to save output as a file
 for f in *.fastq.gz; do
   echo -ne "$f\t"
   zcat "$f" | awk 'NR%4==2{r++; b+=length($0)} END{printf "%d\t%d\t%.1f\n", r, b, b/r}'
 done | column -t > pretrimming_summary_stats.txt to save output as a file
+# > pretrimming_summary_stats.txt to save output as a file
 ```
 
 This gives the total reads, then the total bases, then the average read length for each file.
@@ -69,7 +69,7 @@ This gives the total reads, then the total bases, then the average read length f
 
 MultiQC report path and name: `/lustre/isaac24/proj/UTK0505/ewalke50/Test_2/fastqc/multiqc_pretrimming.html`
 
-One sample has adapter and polyG issues, one sample has low quality, one sample has low coverage, and one is problem free. Label each sample below with its quality issues.
+One sample has adapter and polyG issues, one sample has low quality, one sample has low coverage, and one is problem free. Each are labeled below with its quality issues.
 For each sample, report R1 + R2.
 
 | Sample | Total reads | Total bases | Quality issues? |
@@ -123,14 +123,14 @@ multiqc .
 mv multiqc_report.html multiqc_posttrimming.html
 ```
 
-MultiQC gives a rounded number for total reads and does not report total bases per sample. To find out those numbers use this:
+MultiQC gives a rounded number for total reads and does not report total bases per sample. Find those numbers with:
 
 ```
-# added > posttrimming_summary_stats.txt to save output as a file
 for f in *.trimmed.fastq.gz; do
   echo -ne "$f\t"
   zcat "$f" | awk 'NR%4==2{r++; b+=length($0)} END{printf "%d\t%d\t%.1f\n", r, b, b/r}'
 done | column -t > posttrimming_summary_stats.txt
+# > posttrimming_summary_stats.txt to save output as a file
 ```
 
 This gives the total reads, then the total bases, then the average read length for each file.
@@ -552,6 +552,7 @@ From `/lustre/isaac24/proj/UTK0505/ewalke50/Test_2` that holds all my analysis, 
 Minimum one paragraph each.
 
 > How did samples differ from each other in read count versus in read quality? Why does each matter for SNP calling?
+Samples A, C, and D all had the same number of reads, while B had fewer reads (low coverage -- X). With fewer reads, sample B also had the fewest SNPs called (~400 fewer SNPs than the others), but the pipeline still called a majority of the SNPs in B (about 90%) compared to the higher coverage samples. The uncertainty introduced by low sequencing coverage also caused sample B to have the highest number of false positives pre-filtering. This shows that while low coverage does reduce SNP discovery and may result in false positives, a robust SNP calling pipeline can still be largely successful even in samples with less than ideal coverage. While samples A, C, and D were similar in coverage, they differed in quality, with sample A having no issues while sample C had adapter and poly-G contamination and sample D had low-quality reads. As a result, sample A had the highest number of total SNPs called and 0 false positives even before trimming, as the high coverage plus high quality allowed for the greatest statistical certainty when SNP calling. Sample C was easily trimmed to remove adapters and poly-g tails, but this resulted in fewer reads after trimming with fastp (about 2% reduction in number of reads) and a consequential very slight reduction in total SNPs called and the introduction of 2 false positives in the unfiltered vcf. Overall, this sample still performed very similarly to sample A and only missed 4 true positives out of nearly 5,000. Sample D had low read quality, with mean quality scores falling into the red in the MultiQC sequence quality histograms. However, no reads were trimmed out with fastp, so the coverage remained the same for downstream processes. The low quality scores did decrease certainty, slightly reduce discovery of true positives (likely dismissed as sequencing errors; lost 16 true positives compared to sample A), and introduce 15 false positives pre-filtering. Still, even the low quality sample was largely successful for SNP discovery with proportionally very few false positives relative to the true positives. This experiment is a testament to moving forward with SNP calling even if sequences aren't perfect. 
 
 > What are the relative merits and drawbacks of filtering? Interpret the above chart in terms of the original quality issues, and how those yielded different outcomes. When is filtering a good idea vs when it is it a bad idea? Think specifically about false positives vs false negatives.
 
