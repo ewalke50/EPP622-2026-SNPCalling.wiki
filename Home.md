@@ -17,7 +17,7 @@ Repository URL: - https://github.com/ewalke50/EPP-622-Test-2
 Create directory and symbolically link provided files.
 
 ```bash
-# in class directory, make directories for Test 2 and subdirectories for file organization
+# in my class directory (/lustre/isaac24/proj/UTK0505/ewalke50), make directories for Test 2 and subdirectories for file organization
 # symbolic links to reference files in main directory (Test_2)
 mkdir Test_2
 cd Test_2
@@ -37,7 +37,7 @@ ln -s /lustre/isaac24/proj/UTK0505/test2/check .
 
 ### Commands
 
-Running FastQC to check quality of the reads and MultiQC to format into a readable .html with all samples
+Running FastQC to check quality of the reads and MultiQC to format into a readable .html with all samples.
 
 ```
 cd fastqc
@@ -147,6 +147,8 @@ For each sample, report R1 + R2. Use the reference genome size above to calculat
 | B | 160930 + 160930 | 160930 + 160930 | 150.0 + 150.0 | 150.0 + 150.0 |
 | C | 804650 + 804650 | 788629 + 788629 | 150.0 + 150.0 | 125.9 + 125.8 |
 | D | 804650 + 804650 | 804650 + 804650 | 150.0 + 150.0 | 150.0 + 150.0 |
+
+Coverage: 
 
 ## Step 3: Alignment (bwa-mem2 + samtools)
 
