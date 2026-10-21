@@ -10,7 +10,7 @@ Your Name: - Emily Walker
 
 Server: - sphinx.ag.utk.edu
 
-Repository URL: - https://github.com/ewalke50/EPP-622-Test-2
+Repository URL: - https://github.com/ewalke50/EPP622-2026-SNPCalling
 
 ## Setup
 
@@ -155,10 +155,14 @@ For each sample, report R1 + R2. Use the reference genome size above to calculat
 | D | 804650 + 804650 | 804650 + 804650 | 150.0 + 150.0 | 150.0 + 150.0 |
 
 Coverage: 
-A - ((804650 + 804650)*150)/12071326 = ~20X
-B - ((160930 + 160930)*150)/12071326 = ~4X
-C - ((788629 + 788629)*125.85)/12071326 = ~16.4X 
-D - ((804650 + 804650)*150)/12071326 = ~20X
+
+A - ((804650 + 804650)*150)/12071326 = ~20X  
+
+B - ((160930 + 160930)*150)/12071326 = ~4X  
+
+C - ((788629 + 788629)*125.85)/12071326 = ~16.4X  
+
+D - ((804650 + 804650)*150)/12071326 = ~20X  
 
 ## Step 3: Alignment (bwa-mem2 + samtools)
 
@@ -568,7 +572,7 @@ Minimum one paragraph each.
 
 > How did samples differ from each other in read count versus in read quality? Why does each matter for SNP calling?
 
-Samples A, C, and D all had the same number of reads, while B had fewer reads (low coverage: ~4X vs ~20X). With fewer reads, sample B also had the fewest SNPs called (~400 fewer SNPs than the others), but the pipeline still called a majority of the SNPs in B (about 90%) compared to the higher coverage samples. The uncertainty introduced by low sequencing coverage also caused sample B to have the highest number of false positives pre-filtering. This shows that while low coverage does reduce variant discovery and may result in false positives, a robust SNP calling pipeline can still be largely successful even in samples with less than ideal coverage. While samples A, C, and D were similar in coverage, they differed in quality, with sample A having no issues while sample C had adapter and poly-G contamination and sample D had low-quality reads. As a result, sample A had the highest number of total SNPs called and 0 false positives even before trimming, as the high coverage plus high quality allowed for the greatest statistical certainty when SNP calling. Sample C was easily trimmed to remove adapters and poly-g tails, but this resulted in fewer reads after trimming with fastp (about 2% reduction in number of reads) and a consequential slight reduction in total SNPs called and the introduction of 2 false positives in the unfiltered vcf. Overall, this sample still performed very similarly to sample A and only missed 4 true positives out of nearly 5,000. Sample D had low read quality, with mean quality scores falling into the red in the MultiQC sequence quality histograms. However, no reads were trimmed out with fastp, so the coverage remained similar for downstream processes. The low quality scores did decrease certainty, slightly reduce discovery of true positives (likely dismissed as sequencing errors; lost 16 true positives compared to sample A), and introduce 15 false positives pre-filtering. Still, even the low quality sample was largely successful for SNP discovery with proportionally very few false positives relative to the true positives. This experiment is a testament to moving forward with SNP calling even if sequences aren't perfect. 
+Samples A, C, and D all had the same number of reads, while B had fewer reads (low coverage: ~4X vs ~20X). With fewer reads, sample B also had the fewest SNPs called (~400 fewer SNPs than the others), but the pipeline still called a majority of the SNPs in B (about 90%) compared to the higher coverage samples. The uncertainty introduced by low sequencing coverage also caused sample B to have the highest number of false positives pre-filtering. This shows that while low coverage does reduce variant discovery and may result in false positives, a robust SNP calling pipeline can still be largely successful even in samples with less than ideal coverage. While samples A, C, and D were similar in coverage, they differed in quality, with sample A having no issues while sample C had adapter and poly-G contamination and sample D had low-quality reads. As a result, sample A had the highest number of total SNPs called and 0 false positives even before trimming, as the high coverage plus high quality allowed for the greatest statistical certainty when SNP calling. Sample C was easily trimmed to remove adapters and poly-g tails, but this resulted in fewer reads after trimming with fastp (about 2% reduction in number of reads) and a consequential slight reduction in total SNPs called and the introduction of 2 false positives in the unfiltered vcf. Overall, this sample still performed very similarly to sample A and only missed 4 more true positives out of nearly 5,000. Sample D had low read quality, with mean quality scores falling into the red in the MultiQC sequence quality histograms. However, no reads were trimmed out with fastp, so the coverage remained similar for downstream processes. The low quality scores did decrease certainty, slightly reduce discovery of true positives (likely dismissed as sequencing errors; lost 16 true positives compared to sample A), and introduce 15 false positives pre-filtering. Still, even the low quality sample was largely successful for SNP discovery with proportionally very few false positives relative to the true positives. This experiment is a testament to moving forward with SNP calling even if sequences aren't perfect. 
 
 > What are the relative merits and drawbacks of filtering? Interpret the above chart in terms of the original quality issues, and how those yielded different outcomes. When is filtering a good idea vs when it is it a bad idea? Think specifically about false positives vs false negatives.
 
@@ -578,12 +582,21 @@ As discussed above, all of the quality issues resulted in an increased amount of
 
 Sample B - false negative #1 at position NC_001134.8:262,727. 
 <img width="1500" height="866" alt="jbrow1" src="https://github.com/user-attachments/assets/4d4d7140-0917-4bea-8a1e-22537fd44909" />
+This site is a false negative due to low local coverage, with only a few reads at the location in question, resulting in the variant caller failing to call the SNP. 
 
+Sample D - false negative #2 at position NC_001133.9:164,538
+<img width="1483" height="911" alt="jbrow3" src="https://github.com/user-attachments/assets/5cec2375-e641-44a1-98d3-f756d5abf6e4" />
+This site is another false negative, but this time it is not due to low coverage. Rather, the large number of mismatches in the surrounding area around the site points to low sequencing quality, which is a known issue with sample D. 
 
+Sample B - false positive #1 at position NC_001136.10:1,072,495
+<img width="1486" height="914" alt="jbrow2" src="https://github.com/user-attachments/assets/4ab226a0-0ebe-46c3-9e20-b072c0599d2d" />
+This site is a false positive due to low local coverage. Because coverage was low, the only sequenced base at this location was an erroneous one, yet it was still called as a variant because it represented 100% of the reads at that location. 
 
+Sample D - false positive #2 at position NC_001136.10:95,711
+<img width="1482" height="922" alt="jbrow4" src="https://github.com/user-attachments/assets/e54e5e83-17c7-4d68-bc75-c00fb1d064e4" />
+This site is a false positive A -> T SNP, with weak support for the T allele (fewer T calls than A calls in reads). The call has a low variant quality (8.54), and the surrounding pileup has numerous mismatches pointing to quality issues with the reads, consistent with sample D. 
 
 ## AI Analysis - Pipeline Audit
-
 This is an evaluation of the pipeline you generated at the beginning of the learning module. Provide full sentences and thoughtful rationale.
 
 Model used: GPT-5.6 Terra
@@ -596,7 +609,7 @@ Minimum one paragraph each.
 
 > Three things it got right.
 
-The AI pipeline generally followed the same workflow from fastp to bwa-mem2 to bcftools, though it seems to throw in a lot of fluff at each step. In the fastp step, it correctly adds a flag to detect and trim adapters, but it also adds additional trimming flags (front, tail, phred, and length) that I did not use in my own pipeline. It missed the poly-g trimming, which makes sense as I did not specify this in the prompt. I find it interesting the assumptions it chooses here given my simple prompt. The AI also does a good job of adding comments throughout the script to make it more legible, including instructions for using the bash script.      
+The AI pipeline generally followed the same workflow from fastp to bwa-mem2 to bcftools, though it seems to throw in a lot of fluff at each step. In the fastp step, it correctly adds a flag to detect and trim adapters, but it also adds additional trimming flags (front, tail, phred, and length) that I did not use in my own pipeline. It missed the poly-g trimming, which makes sense as I did not specify this in the prompt. I find it interesting the assumptions it chooses here given my simple prompt. The AI also does a good job of adding comments throughout the script to make it more legible, including instructions for running the bash script.      
 
 > Three things you don't understand and would want to learn more about before using. Or do you understand all of it? If so be ready to answer questions about it.
 
@@ -604,7 +617,7 @@ I don't understand the formatting of the bwa-mem2 step. It is much different tha
 
 > How specifically would you assess the results of this pipeline for accuracy?
 
-I would need to of course run the pipeline first (and make sure it runs without error) and then generate MultiQC reports at each step to compare to the MultiQC reports from my own pipeline. I would then compare the bcftools stats report to compare the post-filtering to my own pipeline to see if it retained a similar number of SNPs or if the different filtering settings resulted in substantial discrepancies. Finally, I would complete the same truth checking with evaluate_snps_v4.py, which would likely be the most illuminating. If this pipeline differs substantially in true positives, false positives and/or false negatives from my pipeline, or if it generally has a high false negative/positive rate, then something has gone wrong in the AI pipeline. Unfortunately, this accuracy checking is only possible because I also ran my own pipeline and have simulated data. I do not know how I would evaluate its accuracy if it was all I had to work from. 
+I would need to of course run the pipeline first (and make sure it runs without error) and then generate MultiQC reports at each step to compare to the MultiQC reports from my own pipeline. I would then exaamine the bcftools stats report to compare the post-filtering to my own pipeline to see if it retained a similar number of SNPs or if the different filtering settings resulted in substantial discrepancies. Finally, I would complete the same truth checking with evaluate_snps_v4.py, which would likely be the most illuminating. If this pipeline differs substantially in true positives, false positives and/or false negatives from my pipeline, then something has gone wrong in the AI pipeline. Unfortunately, this accuracy checking is only possible because I also ran my own pipeline and have simulated data. I do not know how I would evaluate its accuracy if it was all I had to work from. 
 
 > What did the labs teach you that turned out to matter for evaluating the AI-generated code?
 
@@ -612,4 +625,4 @@ The labs taught me to generate code that is simple, legible, and minimal. This a
 
 > What is the value of learning about a computational genomics task before using AI for it — or is there none?
 
-There is certainly value in learning about a task before using AI for it! For instance, I would not trust AI to set my trimming or filtering parameters. The AI script I generated applied much different filtering and trimming that seems to be quite stringent. Given that we established (above) that stringent filtering generally creates many more false negatives than it removes false positives, I would not want to use such strict parameters for my own data most of the time. However, I wouldn't know this unless I had learned about it first. It is also important to be able to read and understand your own code, which is near impossible if you rely exclusively on AI to write it. Knowing your code also makes troubleshooting much easier and faster, which is a huge part of the process. Overall, I believe the time it takes to learn and understand the tasks pays dividends in enabling you to understand your data, draw conclusions, choose your parameters, and is more efficient than relying on AI to write code and then try to troubleshoot it. 
+There is certainly value in learning about a task before using AI for it! For instance, I would not trust AI to set my trimming or filtering parameters. The AI script I generated applied much different filtering and trimming that seems to be quite stringent. Given that we established (above) that stringent filtering generally creates many more false negatives than it removes false positives, I would not want to use such strict parameters for my own data most of the time. However, I wouldn't know this unless I had learned about it first. It is also important to be able to read and understand your own code, which is near impossible if you rely exclusively on AI to write it. Knowing your code makes troubleshooting much easier and faster, which is a huge part of the process. I believe the time it takes to learn and understand the tasks pays dividends in enabling you to understand your data, draw conclusions, choose your parameters, and is overall more efficient than relying on AI to write code and then try to troubleshoot it. 
