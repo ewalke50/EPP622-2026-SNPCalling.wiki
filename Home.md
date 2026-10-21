@@ -8,13 +8,13 @@
 
 Your Name: - Emily Walker 
 
-Server: - ???
+Server: - sphinx.ag.utk.edu
 
 Repository URL: - https://github.com/ewalke50/EPP-622-Test-2
 
 ## Setup
 
-Create directory and symbolically link provided files.
+Create directory structure and symbolically link provided files.
 
 ```bash
 # in my class directory (/lustre/isaac24/proj/UTK0505/ewalke50), make directories for Test 2 and subdirectories for file organization
@@ -27,10 +27,13 @@ mkdir bwa-mem2
 mkdir bcftools
 mkdir eval
 
-# Symbolic links to reference files in main directory (Test_2)
+# symbolic links to reference files in main directory (Test_2)
 ln -s /lustre/isaac24/proj/UTK0505/test2/ref . 
 ln -s /lustre/isaac24/proj/UTK0505/test2/reads .
 ln -s /lustre/isaac24/proj/UTK0505/test2/check .
+
+# activate conda environment (snps) from class
+conda activate snps
 ```
 
 ## Step 1: Quality Control (FastQC + MultiQC)
@@ -56,11 +59,11 @@ mv multiqc_report.html multiqc_pretrimming.html
 MultiQC gives a rounded number for total reads and does not report total bases per sample. Find those numbers with:
 
 ```
+# use > pretrimming_summary_stats.txt to save output as a file
 for f in *.fastq.gz; do
   echo -ne "$f\t"
   zcat "$f" | awk 'NR%4==2{r++; b+=length($0)} END{printf "%d\t%d\t%.1f\n", r, b, b/r}'
 done | column -t > pretrimming_summary_stats.txt to save output as a file
-# > pretrimming_summary_stats.txt to save output as a file
 ```
 
 This gives the total reads, then the total bases, then the average read length for each file.
@@ -121,16 +124,19 @@ done
 multiqc .
 # rename multiqc file again 
 mv multiqc_report.html multiqc_posttrimming.html
+
+# find genome size from indexed .fa file (for calculating coverage)
+awk '{sum += $2} END {print sum}' "../ref/sacCer3.fa.fai"
 ```
 
 MultiQC gives a rounded number for total reads and does not report total bases per sample. Find those numbers with:
 
 ```
+# use > posttrimming_summary_stats.txt to save output as a file
 for f in *.trimmed.fastq.gz; do
   echo -ne "$f\t"
   zcat "$f" | awk 'NR%4==2{r++; b+=length($0)} END{printf "%d\t%d\t%.1f\n", r, b, b/r}'
 done | column -t > posttrimming_summary_stats.txt
-# > posttrimming_summary_stats.txt to save output as a file
 ```
 
 This gives the total reads, then the total bases, then the average read length for each file.
@@ -149,6 +155,10 @@ For each sample, report R1 + R2. Use the reference genome size above to calculat
 | D | 804650 + 804650 | 804650 + 804650 | 150.0 + 150.0 | 150.0 + 150.0 |
 
 Coverage: 
+A - ((804650 + 804650)*150)/12071326 = ~20X
+B - ((160930 + 160930)*150)/12071326 = ~4X
+C - ((788629 + 788629)*125.85)/12071326 = ~16.4X 
+D - ((804650 + 804650)*150)/12071326 = ~20X
 
 ## Step 3: Alignment (bwa-mem2 + samtools)
 
@@ -214,7 +224,7 @@ MultiQC report path and name: `/lustre/isaac24/proj/UTK0505/ewalke50/Test_2/bwa-
 
 ### Commands
 
-Comments 
+Create list of all .bam files for variant calling to run on all of them at once; this gives the variant caller more context for smarter calling. Run variant calling on the list of .bams using bcftools mpileup and bcftools call. This generates a single .vcf for all samples. Generate summary statistics using bcftools stats. 
 
 ```
 cd ../bcftools
@@ -248,25 +258,30 @@ bcftools stats report path and name: `/lustre/isaac24/proj/UTK0505/ewalke50/Test
 
 ### Commands
 
-I am going to try a gentle filtering and more stingent filtering. (WARNING: These are different filters than what we have seen in class.)
+I am going to try a gentle filtering and more stringent filtering. (WARNING: These are different filters than what we have seen in class.)
 
 Gentle: exclude variants with a QUAL less than 20 or less than 5 total read depth across all samples.
 
 Stringent: exclude variants with a QUAL less than 30 or less than 10 total read depth across all samples or a site level mapping quality (root mean square) of less than 40
 
 ```bash
-#filtering gentle
-bcftools filter -i 'QUAL>=20 & INFO/DP>=5' -o snp_call.gentle-filtered.vcf.gz snp_call.raw.vcf.gz
+# filtering gentle
+# QUAL = variant quality score
+# INFO/DP = site-level depth across all samples 
+bcftools filter -e 'QUAL<20 & INFO/DP<5' -o snp_call.gentle-filtered.vcf.gz snp_call.raw.vcf.gz
 
-#filtering stringent
-bcftools filter -i 'QUAL>=30 & INFO/DP>=10 & INFO/MQ>=40' -o snp_call.stringent-filtered.vcf.gz snp_call.raw.vcf.gz
+# filtering stringent
+# QUAL = variant quality score
+# INFO/DP = site-level depth across all samples 
+# INFO/MQ = site-level mapping quality 
+bcftools filter -e 'QUAL<30 & INFO/DP<10 & INFO/MQ<40' -o snp_call.stringent-filtered.vcf.gz snp_call.raw.vcf.gz
 ```
 
 ```bash
-# bcftools stats on gentle
+# generate stats for gentle filtering
 bcftools stats snp_call.gentle-filtered.vcf.gz > snp_call.gentle-filtered.stats.txt
 
-# bcftools stats on stringent
+# generate stats for stringent filtering 
 bcftools stats snp_call.stringent-filtered.vcf.gz > snp_call.stringent-filtered.stats.txt
 ```
 
@@ -552,30 +567,49 @@ From `/lustre/isaac24/proj/UTK0505/ewalke50/Test_2` that holds all my analysis, 
 Minimum one paragraph each.
 
 > How did samples differ from each other in read count versus in read quality? Why does each matter for SNP calling?
-Samples A, C, and D all had the same number of reads, while B had fewer reads (low coverage -- X). With fewer reads, sample B also had the fewest SNPs called (~400 fewer SNPs than the others), but the pipeline still called a majority of the SNPs in B (about 90%) compared to the higher coverage samples. The uncertainty introduced by low sequencing coverage also caused sample B to have the highest number of false positives pre-filtering. This shows that while low coverage does reduce SNP discovery and may result in false positives, a robust SNP calling pipeline can still be largely successful even in samples with less than ideal coverage. While samples A, C, and D were similar in coverage, they differed in quality, with sample A having no issues while sample C had adapter and poly-G contamination and sample D had low-quality reads. As a result, sample A had the highest number of total SNPs called and 0 false positives even before trimming, as the high coverage plus high quality allowed for the greatest statistical certainty when SNP calling. Sample C was easily trimmed to remove adapters and poly-g tails, but this resulted in fewer reads after trimming with fastp (about 2% reduction in number of reads) and a consequential very slight reduction in total SNPs called and the introduction of 2 false positives in the unfiltered vcf. Overall, this sample still performed very similarly to sample A and only missed 4 true positives out of nearly 5,000. Sample D had low read quality, with mean quality scores falling into the red in the MultiQC sequence quality histograms. However, no reads were trimmed out with fastp, so the coverage remained the same for downstream processes. The low quality scores did decrease certainty, slightly reduce discovery of true positives (likely dismissed as sequencing errors; lost 16 true positives compared to sample A), and introduce 15 false positives pre-filtering. Still, even the low quality sample was largely successful for SNP discovery with proportionally very few false positives relative to the true positives. This experiment is a testament to moving forward with SNP calling even if sequences aren't perfect. 
+
+Samples A, C, and D all had the same number of reads, while B had fewer reads (low coverage: ~4X vs ~20X). With fewer reads, sample B also had the fewest SNPs called (~400 fewer SNPs than the others), but the pipeline still called a majority of the SNPs in B (about 90%) compared to the higher coverage samples. The uncertainty introduced by low sequencing coverage also caused sample B to have the highest number of false positives pre-filtering. This shows that while low coverage does reduce variant discovery and may result in false positives, a robust SNP calling pipeline can still be largely successful even in samples with less than ideal coverage. While samples A, C, and D were similar in coverage, they differed in quality, with sample A having no issues while sample C had adapter and poly-G contamination and sample D had low-quality reads. As a result, sample A had the highest number of total SNPs called and 0 false positives even before trimming, as the high coverage plus high quality allowed for the greatest statistical certainty when SNP calling. Sample C was easily trimmed to remove adapters and poly-g tails, but this resulted in fewer reads after trimming with fastp (about 2% reduction in number of reads) and a consequential slight reduction in total SNPs called and the introduction of 2 false positives in the unfiltered vcf. Overall, this sample still performed very similarly to sample A and only missed 4 true positives out of nearly 5,000. Sample D had low read quality, with mean quality scores falling into the red in the MultiQC sequence quality histograms. However, no reads were trimmed out with fastp, so the coverage remained similar for downstream processes. The low quality scores did decrease certainty, slightly reduce discovery of true positives (likely dismissed as sequencing errors; lost 16 true positives compared to sample A), and introduce 15 false positives pre-filtering. Still, even the low quality sample was largely successful for SNP discovery with proportionally very few false positives relative to the true positives. This experiment is a testament to moving forward with SNP calling even if sequences aren't perfect. 
 
 > What are the relative merits and drawbacks of filtering? Interpret the above chart in terms of the original quality issues, and how those yielded different outcomes. When is filtering a good idea vs when it is it a bad idea? Think specifically about false positives vs false negatives.
 
+As discussed above, all of the quality issues resulted in an increased amount of uncertainty relative to the sample that was free of quality concerns. Low coverage appeared to have the strongest impact, introducing the largest number of both false positives and false negatives. However, the number of false positives even at its highest (23) is still a small fraction of the total variants called, and they were completely eliminated by gentle filtering, which only created two additional false negatives for this sample. The only sample in which gentle filtering failed to reduce all false positives was in sample D, which had low quality reads. After gentle filtering for this sample, one false positive remained. For all other samples, stringent filtering only generated additional false negatives and resulted in a reduction of variant data for further investigation. Depending on the nature of the project, it seems that a gentle filtering step is usually sufficient, though it still results in a mild increase of false negatives. If maximal discovery is desired, either very gentle filtering or no filtering at all may be ideal, as the variant caller generally did a good job on its own, and the false negatives were minimal relative to total calls. If it is imperative that no false positives be included, then a more stringent filtering is justified, but it is necessary to keep in mind that real variants will be thrown out as well. 
+
 > Pick **two false negatives** and **two false positives**, from any sample. For each, tell me the sample, tell me the chromosome and coordinate location, put in a screenshot of IGV or JBrowse, and explain the specific cause of the FN or FP call.
+
+Sample B - false negative #1 at position NC_001134.8:262,727. 
+<img width="1500" height="866" alt="jbrow1" src="https://github.com/user-attachments/assets/4d4d7140-0917-4bea-8a1e-22537fd44909" />
+
+
+
 
 ## AI Analysis - Pipeline Audit
 
 This is an evaluation of the pipeline you generated at the beginning of the learning module. Provide full sentences and thoughtful rationale.
 
-Model used:
+Model used: GPT-5.6 Terra
 
-Date generated:
+Date generated: 9/15/26
 
-Exact prompt:
+Exact prompt: "Please write a complete short-read SNP calling pipeline for a haploid fungal genome, starting from paired FASTQ and ending at a filtered VCF"
 
 Minimum one paragraph each.
 
 > Three things it got right.
 
+The AI pipeline generally followed the same workflow from fastp to bwa-mem2 to bcftools, though it seems to throw in a lot of fluff at each step. In the fastp step, it correctly adds a flag to detect and trim adapters, but it also adds additional trimming flags (front, tail, phred, and length) that I did not use in my own pipeline. It missed the poly-g trimming, which makes sense as I did not specify this in the prompt. I find it interesting the assumptions it chooses here given my simple prompt. The AI also does a good job of adding comments throughout the script to make it more legible, including instructions for using the bash script.      
+
 > Three things you don't understand and would want to learn more about before using. Or do you understand all of it? If so be ready to answer questions about it.
+
+I don't understand the formatting of the bwa-mem2 step. It is much different than the simple for loop we created in class, and while I can see where it is likely providing the same function, I would not feel very comfortable editing this section of the script. I also don't see the command for generating a list of .bams, so I am not sure if it is running the variant calling for all samples at once (though I assume that it is). The AI also includes many flags that we did not work with in class (though the software documentation would offer clarification). The overall structure of the commands is much more complex than my own pipeline, such that it is generally hard to follow, and I would struggle to edit the script to fit my needs.
 
 > How specifically would you assess the results of this pipeline for accuracy?
 
+I would need to of course run the pipeline first (and make sure it runs without error) and then generate MultiQC reports at each step to compare to the MultiQC reports from my own pipeline. I would then compare the bcftools stats report to compare the post-filtering to my own pipeline to see if it retained a similar number of SNPs or if the different filtering settings resulted in substantial discrepancies. Finally, I would complete the same truth checking with evaluate_snps_v4.py, which would likely be the most illuminating. If this pipeline differs substantially in true positives, false positives and/or false negatives from my pipeline, or if it generally has a high false negative/positive rate, then something has gone wrong in the AI pipeline. Unfortunately, this accuracy checking is only possible because I also ran my own pipeline and have simulated data. I do not know how I would evaluate its accuracy if it was all I had to work from. 
+
 > What did the labs teach you that turned out to matter for evaluating the AI-generated code?
 
+The labs taught me to generate code that is simple, legible, and minimal. This allows me to easily spot the large amount of fluff included in the AI-generated script that I could simply toss out to make my code easier to read and understand. Learning the basic structure of the commands and the relevant tags for altering important parameters (like for trimming and filtering) also helps me to easily see whether AI is overstepping its bounds with what I want out of each command, which it does consistently. Unfortunately, I can't quite understand every part of the AI code, as it seems overcomplicated and jumbled, but I can more easily pick out the important parts to evaluate. However, the simple, legible code we developed in the labs seems overall much more appealing than the long and convoluted AI code, and I would prefer to use AI as minimally as possible in my coding for that reason. 
+
 > What is the value of learning about a computational genomics task before using AI for it — or is there none?
+
+There is certainly value in learning about a task before using AI for it! For instance, I would not trust AI to set my trimming or filtering parameters. The AI script I generated applied much different filtering and trimming that seems to be quite stringent. Given that we established (above) that stringent filtering generally creates many more false negatives than it removes false positives, I would not want to use such strict parameters for my own data most of the time. However, I wouldn't know this unless I had learned about it first. It is also important to be able to read and understand your own code, which is near impossible if you rely exclusively on AI to write it. Knowing your code also makes troubleshooting much easier and faster, which is a huge part of the process. Overall, I believe the time it takes to learn and understand the tasks pays dividends in enabling you to understand your data, draw conclusions, choose your parameters, and is more efficient than relying on AI to write code and then try to troubleshoot it. 
